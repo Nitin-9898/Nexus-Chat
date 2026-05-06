@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nexus | Real-Time Chat</title>
+    <meta name="description" content="A real-time, aesthetically pleasing chat application">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Socket.IO library -->
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+    <div class="app-background">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast"></div>
+
+    <!-- Main Container -->
+    <div class="container">
+        
+        <!-- Auth Section -->
+        <section id="auth-section" class="view-section active">
+            <h1 class="brand-title">Nexus Chat</h1>
+            <p class="brand-subtitle">Connect globally, instantly.</p>
+            
+            <div class="auth-tabs">
+                <button id="tab-login" class="tab active" onclick="switchAuthTab('login')">Login</button>
+                <button id="tab-signup" class="tab" onclick="switchAuthTab('signup')">Sign Up</button>
+            </div>
+
+            <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+                <div class="input-group">
+                    <label for="login-username">Username</label>
+                    <input type="text" id="login-username" required autocomplete="username">
+                </div>
+                <div class="input-group">
+                    <label for="login-password">Password</label>
+                    <input type="password" id="login-password" required autocomplete="current-password">
+                </div>
+                <button type="submit" class="btn primary-btn">Login</button>
+            </form>
+
+            <form id="signup-form" class="auth-form hidden" onsubmit="handleSignup(event)">
+                <div class="input-group">
+                    <label for="signup-username">Choose Username</label>
+                    <input type="text" id="signup-username" required autocomplete="new-password">
+                </div>
+                <div class="input-group">
+                    <label for="signup-password">Create Password</label>
+                    <input type="password" id="signup-password" required autocomplete="new-password">
+                </div>
+                <button type="submit" class="btn primary-btn">Sign Up</button>
+            </form>
+        </section>
+
+        <!-- Main Chat Section -->
+        <section id="chat-section" class="view-section">
+            <header class="chat-header">
+                <div>
+                    <h2>Global Room</h2>
+                    <p id="current-user-info" class="user-status"></p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn admin-btn hidden" id="admin-panel-btn" onclick="openAdminPanel()">Admin Panel</button>
+                    <button class="btn logout-btn" onclick="handleLogout()">Logout</button>
+                </div>
+            </header>
+
+            <div class="messages-container" id="messages-container">
+                <!-- Messages will be dynamically rendered here -->
+            </div>
+
+            <form id="message-form" class="message-form" onsubmit="sendMessage(event)">
+                <div class="input-wrapper">
+                    <input type="text" id="message-input" placeholder="Type a message..." required autocomplete="off">
+                    <button type="button" class="btn emoji-toggle-btn" onclick="toggleEmojiPicker(event)">😊</button>
+                    <div class="emoji-picker hidden" id="emoji-picker">
+                        <!-- Emojis will be loaded here -->
+                    </div>
+                </div>
+                <button type="submit" class="btn send-btn">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                </button>
+            </form>
+        </section>
+
+        <!-- Admin Panel Section -->
+        <section id="admin-section" class="view-section">
+            <header class="chat-header">
+                <h2>Admin Control Center</h2>
+                <button class="btn secondary-btn" onclick="closeAdminPanel()">Back to Chat</button>
+            </header>
+            
+            <div class="admin-content">
+                <div class="admin-block">
+                    <h3>Pending Verifications</h3>
+                    <ul id="unverified-list" class="admin-list">
+                        <!-- Unverified users will appear here -->
+                    </ul>
+                </div>
+
+                <div class="admin-block">
+                    <h3>User Moderation</h3>
+                    <p class="helper-text">Manage active normal users. Kick, Mute, or Ban them.</p>
+                    <ul id="moderation-list" class="admin-list">
+                        <!-- Normal user moderation actions will appear here -->
+                    </ul>
+                </div>
+
+                <div class="admin-block hidden" id="main-admin-block">
+                    <h3>Promote to Admin</h3>
+                    <p class="helper-text">You are the Main Admin. You can grant admin permissions to other verified users.</p>
+                    <ul id="verified-users-list" class="admin-list">
+                        <!-- Verified normal users will appear here -->
+                    </ul>
+                </div>
+
+                <div class="admin-block" id="emoji-admin-block">
+                    <h3>Manage Emojis</h3>
+                    <p class="helper-text">Add or remove emojis available to users in the chat.</p>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem;">
+                        <div style="display: flex; gap: 0.5rem;">
+                            <input type="text" id="new-emoji-input" placeholder="Paste text emoji..." style="flex: 1; padding: 0.5rem 1rem; border-radius: 8px; border: 1px solid var(--glass-border); background: rgba(0, 0, 0, 0.2); color: white; outline: none;">
+                            <button class="btn primary-btn" onclick="addEmoji()">Add Text</button>
+                        </div>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <input type="file" id="emoji-file-input" accept="image/*" style="flex: 1; font-size: 0.85rem; color: var(--text-secondary);">
+                            <button class="btn admin-btn" onclick="uploadEmoji()">Upload Image</button>
+                        </div>
+                    </div>
+                    <ul id="emojis-list" class="admin-list">
+                        <!-- Emoji list will appear here -->
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Decline Modal -->
+    <div id="decline-modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-icon">🚫</div>
+            <h2>Access Denied</h2>
+            <p>Your request has been decline by the Admins</p>
+            <button class="btn primary-btn" onclick="closeDeclineModal()">Dismiss</button>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
